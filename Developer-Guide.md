@@ -20,3 +20,56 @@ The following line is used to configure RabbitMQ Server:
 In addition, in the file called **RabbitMQConfig.java** you can configure other aspects such as the server host, the port used for SSL connections, the paths where the TLS/SSL certificates are located, etc.
 
 ## Integrating SEC-API4CEP with your CEP-based application
+The integration of SEC-API4CEP with your CEP-based application will depend on the programming language in which your application is developed and the CEP engine you use.
+
+This is because SEC-API4CEP is CEP engine agnostic, and programming language independent as well, which improves interoperability.
+
+However, the integration will consist of consuming messages from two different queues of the RabbitMQ Server and calling CEP engine functions used to deploy or remove a type or pattern of events from the engine, depending on the queue from which the message is received.
+
+An example is shown below using Java as the programming language:
+```java 
+ConnectionFactory inputfactory = new ConnectionFactory();
+inputfactory.setHost("localhost");    //Host where RabbitMQ server is located
+inputfactory.setUsername("guest");    //Your RabbitMQ username
+inputfactory.setPassword("guest");    //YourRabbitMQ password
+
+com.rabbitmq.client.Connection inputConnection = inputfactory.newConnection();
+Channel inputChannel = inputConnection.createChannel();
+
+String deployQueue = "deploy";
+String undeployQueue = "undeploy";
+
+inputChannel.queueDeclare(deployQueue, false, false, false, null);
+inputChannel.queueDeclare(undeployQueue, false, false, false, null);
+
+DefaultConsumer deployConsumer = new DefaultConsumer(inputChannel) {
+    @Override
+    public void handleDelivery(
+            String consumerTag,
+            Envelope envelope,
+            AMQP.BasicProperties properties,
+            byte[] body
+    ) {
+        String message = new String(body);
+        //Here you should add the instructions of the CEP engine provides to deploy a new event type/pattern.
+        System.out.println(message + "has been deployed on the engine.");
+    }
+};
+
+DefaultConsumer undeployConsumer = new DefaultConsumer(inputChannel) {
+    @Override
+    public void handleDelivery(
+            String consumerTag,
+            Envelope envelope,
+            AMQP.BasicProperties properties,
+            byte[] body
+    ) {
+        String message = new String(body);
+        //Here you should add the instructions of the CEP engine provides to delete a deployed event type/pattern.
+        System.out.println(message + " has been deleted from the engine.");
+
+    }
+};
+
+inputChannel.basicConsume(deployQueue, true, deployConsumer);
+inputChannel.basicConsume(undeployQueue, true, undeployConsumer); ```
